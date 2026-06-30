@@ -1,17 +1,11 @@
 import { useEffect, useRef } from "react";
 
-// =========================
-// 📍 위도 추출 유틸
-// =========================
 const getLat = (parking) => {
   const value = parking?.latitude ?? parking?.lat;
   const num = Number(value);
   return Number.isNaN(num) ? null : num;
 };
 
-// =========================
-// 📍 경도 추출 유틸
-// =========================
 const getLng = (parking) => {
   const value = parking?.longitude ?? parking?.lng;
   const num = Number(value);
@@ -35,21 +29,10 @@ function MultiMap({
   const clustererRef = useRef(null);
   const lastBoundsRef = useRef(null);
   const selectedMarkerIdRef = useRef(null);
-
-  // 처음 bounds 적용 여부
-  const hasInitializedBoundsRef = useRef(false);
-
-  // 처음 내 위치로 이동했는지 여부
   const hasMovedToUserLocationRef = useRef(false);
 
-  // =========================
-  // 🗺️ 지도 초기 생성
-  // =========================
   useEffect(() => {
-    if (!window.kakao || !window.kakao.maps) {
-      console.error("카카오맵 없음");
-      return;
-    }
+    if (!window.kakao || !window.kakao.maps) return;
 
     window.kakao.maps.load(() => {
       const container = mapRef.current;
@@ -70,28 +53,25 @@ function MultiMap({
       mapInstanceRef.current = map;
       clustererRef.current = clusterer;
 
-      // =========================
-      // 🧭 현재 지도 bounds를 부모로 전달
-      // =========================
       const notifyBoundsChange = () => {
         const currentBounds = map.getBounds();
         if (!currentBounds) return;
 
         const nextBounds = {
-          swLat: currentBounds.getSouthWest().getLat(),
-          swLng: currentBounds.getSouthWest().getLng(),
-          neLat: currentBounds.getNorthEast().getLat(),
-          neLng: currentBounds.getNorthEast().getLng(),
+          south: currentBounds.getSouthWest().getLat(),
+          west: currentBounds.getSouthWest().getLng(),
+          north: currentBounds.getNorthEast().getLat(),
+          east: currentBounds.getNorthEast().getLng(),
         };
 
         const prevBounds = lastBoundsRef.current;
 
         const isSameBounds =
           prevBounds &&
-          prevBounds.swLat === nextBounds.swLat &&
-          prevBounds.swLng === nextBounds.swLng &&
-          prevBounds.neLat === nextBounds.neLat &&
-          prevBounds.neLng === nextBounds.neLng;
+          prevBounds.south === nextBounds.south &&
+          prevBounds.west === nextBounds.west &&
+          prevBounds.north === nextBounds.north &&
+          prevBounds.east === nextBounds.east;
 
         if (isSameBounds) return;
 
@@ -104,9 +84,6 @@ function MultiMap({
     });
   }, [onBoundsChange]);
 
-  // =========================
-  // ⭐ 여러 주차장 마커 + 클러스터링
-  // =========================
   useEffect(() => {
     if (!window.kakao || !window.kakao.maps) return;
     if (!mapInstanceRef.current || !clustererRef.current) return;
@@ -199,18 +176,15 @@ function MultiMap({
         `,
       });
 
-      // 마우스 오버 시 인포윈도우 열기
       window.kakao.maps.event.addListener(marker, "mouseover", () => {
         infowindow.open(map, marker);
       });
 
-      // 마우스 아웃 시 닫기 (선택된 마커 제외)
       window.kakao.maps.event.addListener(marker, "mouseout", () => {
         if (selectedMarkerIdRef.current === parking.id) return;
         infowindow.close();
       });
 
-      // 클릭 시 선택 + 지도 이동 + 카드 이동 버튼 연결
       window.kakao.maps.event.addListener(marker, "click", () => {
         selectedMarkerIdRef.current = parking.id;
 
@@ -247,30 +221,12 @@ function MultiMap({
     if (markers.length > 0) {
       clusterer.addMarkers(markers);
 
-      // =========================
-      // 🧭 초기 위치 결정
-      // 내 위치를 아직 못 받은 상태면 bounds 기준
-      // 내 위치가 이미 있으면 userLocation effect가 중심을 잡음
-      // =========================
-      if (!userLocation && !hasMovedToUserLocationRef.current) {
+      if (!userLocation || !hasMovedToUserLocationRef.current) {
         map.setBounds(bounds);
       }
     }
-
-    if (
-      !hasInitializedBoundsRef.current &&
-      markers.length > 0 &&
-      !hasMovedToUserLocationRef.current &&
-      !userLocation
-    ) {
-      map.setBounds(bounds);
-      hasInitializedBoundsRef.current = true;
-    }
   }, [parkings, onSelectParking, onMoveToCard, userLocation]);
 
-  // =========================
-  // 🎯 선택된 주차장으로 지도 이동
-  // =========================
   useEffect(() => {
     if (!selectedParking) return;
     if (!mapInstanceRef.current) return;
@@ -298,9 +254,6 @@ function MultiMap({
     }
   }, [selectedParking]);
 
-  // =========================
-  // 📍 내 위치 마커 표시 + 초기 중심 이동
-  // =========================
   useEffect(() => {
     if (!userLocation) return;
     if (!mapInstanceRef.current) return;
@@ -312,17 +265,13 @@ function MultiMap({
       userLocation.lng,
     );
 
-    // 기존 내 위치 마커 제거
     if (currentLocationMarkerRef.current) {
       currentLocationMarkerRef.current.setMap(null);
     }
-
-    // 기존 내 위치 인포윈도우 닫기
     if (currentLocationInfoRef.current) {
       currentLocationInfoRef.current.close();
     }
 
-    // 내 위치 마커 생성
     const marker = new window.kakao.maps.Marker({
       position,
     });
@@ -342,14 +291,10 @@ function MultiMap({
     currentLocationMarkerRef.current = marker;
     currentLocationInfoRef.current = infowindow;
 
-    // =========================
-    // ⭐ 처음 한 번만 내 위치로 지도 중심 이동
-    // =========================
     if (!hasMovedToUserLocationRef.current) {
       map.setCenter(position);
       map.setLevel(4);
       hasMovedToUserLocationRef.current = true;
-      hasInitializedBoundsRef.current = true;
     }
   }, [userLocation]);
 

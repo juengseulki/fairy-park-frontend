@@ -7,11 +7,55 @@ import ParkingInfoSection from "../features/parking/components/ParkingInfoSectio
 // 기본 이미지
 const DEFAULT_PARKING_IMAGE = "/src/shared/image/parking-default.png";
 
+function getFeeTypeStyle(parking) {
+  const feeInfo = String(parking?.feeInfo || "").trim();
+
+  if (feeInfo.includes("무료")) {
+    return {
+      label: "무료",
+      className: "bg-green-50 text-green-600",
+    };
+  }
+
+  if (feeInfo.includes("유료")) {
+    return {
+      label: "유료",
+      className: "bg-pink-50 text-pink-500",
+    };
+  }
+
+  if (parking?.basicCharge || parking?.basicFee) {
+    return {
+      label: "유료",
+      className: "bg-pink-50 text-pink-500",
+    };
+  }
+
+  return {
+    label: feeInfo || "정보 확인 필요",
+    className: "bg-gray-100 text-gray-600",
+  };
+}
+
+function formatOperatingHours(start, end) {
+  if (!start || !end) return "정보 없음";
+
+  const formatTime = (time) => {
+    if (!time || time.length !== 4) return time;
+    return `${time.slice(0, 2)}:${time.slice(2)}`;
+  };
+
+  return `${formatTime(start)} ~ ${formatTime(end)}`;
+}
+
+function formatCapacity(value) {
+  if (value == null || value === "") return "정보 없음";
+  return `${value}면`;
+}
+
 function ParkingDetailPage() {
-  // URL에서 id 가져오기
   const { id } = useParams();
 
-  // 상세 데이터 조회
   const {
     data: parking,
     isLoading,
@@ -19,7 +63,6 @@ function ParkingDetailPage() {
     error,
   } = useParkingDetailQuery(id);
 
-  // 🔄 로딩 상태
   if (isLoading) {
     return (
       <main className="min-h-[calc(100vh-73px)] bg-gradient-to-b from-rose-50 via-white to-pink-100/60">
@@ -34,7 +77,6 @@ function ParkingDetailPage() {
     );
   }
 
-  // ❌ 에러 상태
   if (isError || !parking) {
     return (
       <main className="min-h-[calc(100vh-73px)] bg-gradient-to-b from-rose-50 via-white to-pink-100/60">
@@ -45,10 +87,10 @@ function ParkingDetailPage() {
             </p>
 
             <Link
-              to="/"
-              className="mt-6 inline-flex rounded-2xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white hover:bg-gray-700"
+              to="/search"
+              className="mt-6 inline-flex rounded-2xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-700"
             >
-              목록으로 돌아가기
+              검색으로 돌아가기
             </Link>
           </div>
         </section>
@@ -56,62 +98,108 @@ function ParkingDetailPage() {
     );
   }
 
+  const feeType = getFeeTypeStyle(parking);
+
   return (
     <main className="min-h-[calc(100vh-73px)] bg-gradient-to-b from-rose-50 via-white to-pink-100/60">
-      <section className="mx-auto max-w-6xl px-5 py-10">
-        {/* 상단 헤더 */}
+      <section className="mx-auto max-w-6xl px-5 py-10 sm:py-12">
         <div className="mb-6 rounded-[28px] bg-white px-6 py-8 shadow-sm ring-1 ring-black/5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
               <p className="mb-2 text-xs font-semibold tracking-wider text-pink-400">
                 DETAIL
               </p>
-              <h1 className="text-3xl font-extrabold text-gray-900">
+              <h1 className="text-3xl font-extrabold text-gray-900 sm:text-4xl">
                 주차장 상세 정보
               </h1>
+              <p className="mt-3 text-sm leading-6 text-gray-500">
+                운영시간, 요금, 위치 등 필요한 정보를 한눈에 확인해보세요.
+              </p>
             </div>
 
             <Link
               to="/search"
-              className="rounded-2xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-700"
+              className="rounded-2xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700"
             >
               ← 검색으로
             </Link>
           </div>
         </div>
 
-        {/* 메인 카드 */}
         <div className="overflow-hidden rounded-[32px] bg-white shadow-sm ring-1 ring-black/5">
-          {/* 이미지 */}
           <img
             src={parking.imageUrl || parking.image || DEFAULT_PARKING_IMAGE}
-            alt={parking.name}
+            alt={parking.name || "주차장 이미지"}
             onError={(e) => {
               e.currentTarget.src = DEFAULT_PARKING_IMAGE;
             }}
-            className="h-72 w-full object-cover"
+            className="h-72 w-full object-cover sm:h-[380px]"
           />
 
-          <div className="p-6">
-            {/* 제목 영역 */}
-            <div className="mb-8">
-              <h2 className="text-3xl font-extrabold text-gray-900">
-                {parking.name || "이름 없음"}
-              </h2>
+          <div className="p-6 sm:p-8">
+            <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+              <div className="flex-1">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-500">
+                    {parking.type || "주차장"}
+                  </span>
 
-              <p className="mt-2 text-sm text-gray-500">
-                {parking.address || "주소 정보 없음"}
-              </p>
-            </div>
+                  {parking.parkingType && (
+                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                      {parking.parkingType}
+                    </span>
+                  )}
+                </div>
 
-            {/* 핵심 레이아웃 */}
-            <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-              {/* 왼쪽: 정보 */}
-              <div className="space-y-6">
-                <ParkingInfoSection parking={parking} />
+                <h2 className="text-3xl font-extrabold text-gray-900">
+                  {parking.name || "이름 없음"}
+                </h2>
+
+                <p className="mt-3 text-sm leading-6 text-gray-500">
+                  {parking.address || "주소 정보 없음"}
+                </p>
               </div>
 
-              {/* 오른쪽: 액션 + 지도 */}
+              <div className="grid gap-3 sm:grid-cols-3 lg:w-[420px] lg:grid-cols-1">
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100">
+                  <p className="text-xs font-semibold text-gray-400">
+                    요금 구분
+                  </p>
+                  <div className="mt-2">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ${feeType.className}`}
+                    >
+                      {feeType.label}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-violet-50 p-4">
+                  <p className="text-xs font-semibold text-violet-400">
+                    운영시간
+                  </p>
+                  <p className="mt-2 text-base font-bold text-violet-500">
+                    {formatOperatingHours(
+                      parking.weekdayStart,
+                      parking.weekdayEnd,
+                    )}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-amber-50 p-4">
+                  <p className="text-xs font-semibold text-amber-500">
+                    주차면수
+                  </p>
+                  <p className="mt-2 text-xl font-extrabold text-amber-500">
+                    {formatCapacity(parking.totalSpaces)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+              <ParkingInfoSection parking={parking} />
+
               <div className="space-y-6">
                 <ParkingActionPanel parking={parking} />
                 <ParkingLocationPanel parking={parking} />
